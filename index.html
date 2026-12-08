@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>⚽ ФФ - Футбольный форум</title>
+<!-- ОФИЦИАЛЬНЫЙ TELEGRAM SDK -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root { 
+    --bg-main: #070b14; --bg-card: #111827; --accent: #00e676; --red-btn: #e63946;
+    --text: #e6edf3; --text-dim: #8b949e; 
+  }
+  
+  body { font-family: -apple-system, sans-serif; background-color: var(--bg-main); background-image: radial-gradient(circle at 15% 10%, rgba(0, 230, 118, 0.08) 0%, transparent 40%), radial-gradient(circle at 85% 90%, rgba(0, 120, 255, 0.08) 0%, transparent 40%); background-attachment: fixed; color: var(--text); min-height: 100vh; padding-bottom: 120px; position: relative; overflow: hidden; }
+  body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-image: linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px); background-size: 30px 30px; z-index: -1; pointer-events: none; }
+  
+  /* ЭКРАН ЗАГРУЗКИ */
+  #splash-screen {
+    position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+    background: #070b14; z-index: 9999;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: opacity 0.5s ease;
+  }
+
+  .splash-cubes { display: flex; gap: 15px; margin-bottom: 40px; }
+  .cube { width: 80px; height: 80px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: white; box-shadow: 0 10px 20px rgba(0,0,0,0.5); animation: float 2s infinite ease-in-out; }
+  .cube:nth-child(1) { background: linear-gradient(135deg, #ff4b4b, #cc0000); animation-delay: 0s; }
+  .cube:nth-child(2) { background: linear-gradient(135deg, #4b7cff, #002ecc); animation-delay: 0.3s; }
+  .cube:nth-child(3) { background: linear-gradient(135deg, #00e676, #00994d); animation-delay: 0.6s; }
+  .cube .emoji { font-size: 24px; margin-bottom: 5px; }
+
+  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+
+  .splash-balls { position: relative; width: 200px; height: 100px; }
+  .ball { position: absolute; width: 12px; height: 12px; border-radius: 50%; animation: orbit 1.5s infinite linear; }
+  .ball.green { background: #00e676; top: 50%; left: 50%; animation-duration: 1.2s; }
+  .ball.yellow { background: #ffd700; top: 20%; left: 20%; animation-duration: 1.8s; animation-direction: reverse; }
+  .ball.red { background: #ff4b4b; top: 80%; left: 80%; animation-duration: 1.5s; }
+
+  @keyframes orbit { 0% { transform: rotate(0deg) translateX(60px) rotate(0deg); } 100% { transform: rotate(360deg) translateX(60px) rotate(-360deg); } }
+
+  .splash-text { color: white; font-size: 16px; font-weight: 600; letter-spacing: 2px; margin-top: 30px; animation: pulseText 1.5s infinite; }
+  @keyframes pulseText { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+
+  /* ОСНОВНОЙ КОНТЕНТ */
+  .header { padding: 12px 16px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; background: rgba(7, 11, 20, 0.8); backdrop-filter: blur(10px); z-index: 10; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .logo-small { width: 40px; height: 40px; background: #111a2b; border: 1.5px solid rgba(0, 230, 118, 0.3); border-radius: 50%; display: flex; align-items: center; justify-content: center; position: relative; box-shadow: 0 4px 10px rgba(0,0,0,0.3); flex-shrink: 0; }
+  .logo-small span { font-size: 16px; font-weight: 900; color: var(--accent); letter-spacing: -1px; }
+  .logo-small::after { content: '⚽'; position: absolute; bottom: -4px; right: -4px; font-size: 14px; }
+  .header h1 { font-size: 18px; font-weight: 700; line-height: 1.2; }
+  .header h1 span { color: var(--accent); display: block; font-size: 12px; font-weight: 500; letter-spacing: 1px; text-transform: uppercase; }
+  
+  .tab-content { display: none; padding: 16px; animation: fadeIn 0.3s ease; }
+  .tab-content.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+  
+  .news-card { background: rgba(17, 24, 39, 0.7); border: 1px solid rgba(255,255,255,0.03); border-radius: 16px; padding: 16px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+  .news-text { font-size: 15px; line-height: 1.5; margin-bottom: 12px; white-space: pre-wrap; word-break: break-word; }
+  .news-meta { font-size: 12px; color: var(--text-dim); display: flex; gap: 8px; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 12px; }
+  .news-meta .source { color: var(--accent); font-weight: 600; }
+  .reactions { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .react-btn { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 6px 12px; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 6px; color: var(--text); transition: 0.2s; }
+  .react-btn:active { transform: scale(0.95); }
+  .react-btn.active { background: rgba(0, 230, 118, 0.15); border-color: var(--accent); color: var(--accent); }
+  .comments-section { background: rgba(0,0,0,0.2); border-radius: 12px; padding: 12px; margin-top: 10px; display: none; }
+  .comments-section.open { display: block; }
+  .comment-item { font-size: 13px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .comment-input-wrap { display: flex; gap: 8px; margin-top: 10px; }
+  .comment-input { flex: 1; background: var(--bg-main); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 8px 12px; color: white; font-size: 13px; outline: none; }
+  .comment-submit { background: var(--accent); color: #000; border: none; border-radius: 8px; padding: 8px 12px; font-weight: bold; cursor: pointer; }
+  .toggle-comments { font-size: 13px; color: var(--text-dim); cursor: pointer; display: inline-block; margin-top: 4px; }
+
+  .game-card { background: rgba(17, 24, 39, 0.7); border: 1px solid rgba(255,255,255,0.05); border-radius: 16px; padding: 20px; margin-bottom: 16px; display: flex; align-items: center; gap: 16px; cursor: pointer; transition: 0.2s; }
+  .game-card:active { transform: scale(0.98); background: rgba(17, 24, 39, 0.9); }
+  .game-icon { font-size: 36px; width: 60px; height: 60px; background: rgba(0, 230, 118, 0.1); border-radius: 16px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .game-info h3 { font-size: 17px; margin-bottom: 4px; }
+  .game-info p { font-size: 13px; color: var(--text-dim); }
+  #guessGame { display: none; }
+  .game-screen { display: flex; flex-direction: column; gap: 16px; animation: fadeIn 0.3s ease; }
+  .game-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .back-btn { background: rgba(255,255,255,0.1); border: none; color: white; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-size: 14px; }
+  .game-score { font-size: 18px; font-weight: bold; color: var(--accent); }
+  .game-progress-wrap { margin-bottom: 15px; }
+  .game-difficulty { font-size: 13px; color: var(--text-dim); margin-bottom: 5px; display: flex; justify-content: space-between; }
+  .game-difficulty span { font-weight: bold; }
+  .progress-bar { height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s ease; }
+  .career-list { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 20px 0; min-height: 80px; align-items: center; }
+  .career-club { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 8px 16px; border-radius: 30px; font-size: 14px; font-weight: 600; position: relative; }
+  .career-club::after { content: '➡️'; position: absolute; right: -22px; top: 50%; transform: translateY(-50%); font-size: 10px; opacity: 0.5; }
+  .career-club:last-child::after { display: none; }
+  .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .option-btn { background: var(--bg-card); border: 1px solid rgba(255,255,255,0.1); padding: 14px; border-radius: 12px; color: white; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.2s; text-align: center; }
+  .option-btn:active { transform: scale(0.97); }
+  .option-btn.correct { background: rgba(0, 230, 118, 0.2); border-color: var(--accent); }
+  .option-btn.wrong { background: rgba(230, 57, 70, 0.2); border-color: var(--red-btn); }
+  .option-btn:disabled { pointer-events: none; }
+
+  .profile-header { display: flex; align-items: center; gap: 15px; background: rgba(17, 24, 39, 0.7); padding: 20px; border-radius: 16px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.03); position: relative;}
+  .profile-avatar-big { width: 60px; height: 60px; border-radius: 50%; background: #555; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: bold; color: white; }
+  .profile-name { font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;}
+  .badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: bold; text-transform: uppercase;}
+  .badge-owner { background: #ffd700; color: black; }
+  .badge-dev { background: #e63946; color: white; }
+  .badge-vip { background: #9c27b0; color: white; }
+  .badge-rank { background: var(--accent); color: black; }
+  .profile-edit-btn { position: absolute; right: 15px; top: 15px; background: rgba(255,255,255,0.1); border: none; color: white; padding: 6px 12px; border-radius: 10px; cursor: pointer; font-size: 12px; }
+  .profile-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+  .stat-box { background: rgba(17, 24, 39, 0.7); padding: 15px; border-radius: 12px; text-align: center; border: 1px solid rgba(255,255,255,0.03); }
+  .stat-val { font-size: 22px; font-weight: bold; color: var(--accent); }
+  .stat-lbl { font-size: 12px; color: var(--text-dim); margin-top: 5px; }
+
+  .admin-panel { display: none; background: rgba(230, 57, 70, 0.1); border: 1px solid var(--red-btn); padding: 15px; border-radius: 12px; margin-bottom: 20px; }
+  .admin-panel h3 { color: var(--red-btn); margin-bottom: 10px; font-size: 16px; }
+  .admin-input { width: 100%; background: var(--bg-main); border: 1px solid rgba(255,255,255,0.2); padding: 10px; border-radius: 8px; color: white; margin-bottom: 10px; }
+  .admin-btn { background: var(--red-btn); color: white; border: none; padding: 10px; border-radius: 8px; font-weight: bold; cursor: pointer; width: 100%; margin-bottom: 10px; }
+
+  .rating-list { display: flex; flex-direction: column; gap: 10px; }
+  .rating-item { display: flex; align-items: center; gap: 15px; background: rgba(17, 24, 39, 0.7); padding: 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.03); }
+  .rating-place { font-size: 18px; font-weight: bold; color: var(--text-dim); width: 30px; text-align: center; }
+  .rating-place.top1 { color: #ffd700; }
+  .rating-place.top2 { color: #c0c0c0; }
+  .rating-place.top3 { color: #cd7f32; }
+  .rating-avatar { width: 40px; height: 40px; border-radius: 50%; background: #555; display: flex; align-items: center; justify-content: center; font-weight: bold; color: white; font-size: 16px; }
+  .rating-info { flex: 1; }
+  .rating-name { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 5px;}
+  .rating-score { font-size: 18px; font-weight: bold; color: var(--accent); }
+
+  .empty-state { text-align: center; padding: 80px 20px; color: var(--text-dim); font-size: 16px; line-height: 1.6; }
+  .empty-state .big { font-size: 60px; margin-bottom: 20px; }
+
+  .bottom-nav-wrap { position: fixed; bottom: 25px; left: 0; right: 0; display: flex; justify-content: center; z-index: 100; padding: 0 16px; }
+  .bottom-nav { display: flex; align-items: center; background: rgba(17, 24, 39, 0.85); backdrop-filter: blur(20px); border-radius: 40px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.05); width: 100%; max-width: 420px; justify-content: space-between; }
+  .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; color: var(--text-dim); font-size: 10px; font-weight: 600; cursor: pointer; padding: 8px 0; transition: 0.2s; }
+  .nav-item .icon { font-size: 20px; margin-bottom: 4px; }
+  .nav-item.active-game { background: linear-gradient(135deg, #ff4b4b, #cc0000); color: white; border-radius: 50px; flex: 0 0 80px; height: 80px; margin-top: -30px; box-shadow: 0 8px 25px rgba(230, 57, 70, 0.4); border: 5px solid var(--bg-main); }
+  .nav-item.active-game .icon { font-size: 30px; margin-bottom: 2px; }
+  .nav-item.active-game .text { font-size: 12px; font-weight: 800; }
+</style>
+</head>
+<body>
+
+<!-- ЭКРАН ЗАГРУЗКИ -->
+<div id="splash-screen">
+  <div class="splash-cubes">
+    <div class="cube"><div class="emoji">📰</div>ЛЕНТА</div>
+    <div class="cube"><div class="emoji">🎮</div>ИГРЫ</div>
+    <div class="cube"><div class="emoji">📊</div>РЕЙТИНГ</div>
+  </div>
+  <div class="splash-balls">
+    <div class="ball green"></div>
+    <div class="ball yellow"></div>
+    <div class="ball red"></div>
+  </div>
+  <div class="splash-text">Загрузка...</div>
+</div>
+
+<div class="header">
+  <div class="logo-small"><span>ФФ</span></div>
+  <h1>Футбольный форум <span>ТВОЙ ФУТБОЛ</span></h1>
+</div>
+
+<div class="tab-content active" id="tab-news">
+  <div id="newsList"><div style="text-align:center; padding: 40px; color: gray;">Загрузка ленты...</div></div>
+</div>
+
+<div class="tab-content" id="tab-games">
+  <div id="gamesMenu">
+    <div class="game-card" onclick="startGuessPlayer()">
+      <div class="game-icon">🕵️</div>
+      <div class="game-info"><h3>Угадай футболиста</h3><p>10 вопросов, 3 уровня сложности</p></div>
+    </div>
+    <div class="game-card" onclick="alert('Скоро! 🚧')" style="opacity: 0.5;">
+      <div class="game-icon">⚽</div>
+      <div class="game-info"><h3>Пенальти</h3><p>Забей вратарю 5 ударов (в разработке)</p></div>
+    </div>
+  </div>
+
+  <div id="guessGame" class="game-screen">
+    <div class="game-header">
+      <button class="back-btn" onclick="closeGame()">← Назад</button>
+      <div class="game-score">Счёт: <span id="gameScore">0</span></div>
+    </div>
+    <div class="game-progress-wrap">
+      <div class="game-difficulty">
+        <span id="difficultyText">Сложность: Легко</span>
+        <span id="questionCounter">Вопрос 1/10</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+    <div class="career-list" id="careerList"></div>
+    <div class="options-grid" id="optionsGrid"></div>
+  </div>
+</div>
+
+<div class="tab-content" id="tab-rating">
+  <div id="ratingList" class="rating-list">
+    <div style="text-align:center; padding: 40px; color: gray;">Загрузка рейтинга...</div>
+  </div>
+</div>
+
+<div class="tab-content" id="tab-about">
+  <div class="empty-state"><div class="big">ℹ️</div>В разработке, загляни позже. 👋</div>
+</div>
+
+<div class="tab-content" id="tab-profile">
+  <div class="profile-header">
+    <div class="profile-avatar-big" id="profileAvatar">Г</div>
+    <div>
+      <div class="profile-name" id="profileName">Гость <span id="profileBadges"></span></div>
+      <div style="font-size: 13px; color: var(--text-dim); margin-top: 4px;" id="profileStatus">Статус: Начинающий</div>
+    </div>
+    <button class="profile-edit-btn" onclick="editProfile()">✏️ Изменить</button>
+  </div>
+  
+  <div class="profile-stats">
+    <div class="stat-box">
+      <div class="stat-val" id="profileCoins">0</div>
+      <div class="stat-lbl">Очков всего</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-val" id="profileGames">0</div>
+      <div class="stat-lbl">Игр сыграно</div>
+    </div>
+  </div>
+
+  <div class="admin-panel" id="adminPanel">
+    <h3>🛠️ Панель Владельца</h3>
+    <input type="text" class="admin-input" id="adminTargetName" placeholder="Введи ник пользователя...">
+    <button class="admin-btn" onclick="giveDev()">Выдать Разработчика (+20000 очков)</button>
+    <button class="admin-btn" onclick="giveVip()">Выдать VIP</button>
+    <button class="admin-btn" onclick="takeAllRights()" style="background: #555;">Забрать все права</button>
+  </div>
+</div>
+
+<div class="bottom-nav-wrap">
+  <div class="bottom-nav">
+    <div class="nav-item active-game" onclick="switchTab('games')"><div class="icon">🎮</div><div class="text">Игры</div></div>
+    <div class="nav-item" onclick="switchTab('rating')"><div class="icon">🏆</div><div>Рейтинг</div></div>
+    <div class="nav-item" onclick="switchTab('news')"><div class="icon">📰</div><div>Лента</div></div>
+    <div class="nav-item" onclick="switchTab('about')"><div class="icon">ℹ️</div><div>О боте</div></div>
+    <div class="nav-item" onclick="switchTab('profile')"><div class="icon">👤</div><div>Профиль</div></div>
+  </div>
+</div>
+
+<script>
+// --- ИНИЦИАЛИЗАЦИЯ TELEGRAM SDK ---
+const tg = window.Telegram ? window.Telegram.WebApp : null;
+let tgUser = null;
+
+if (tg) {
+  tg.ready();
+  tg.expand();
+  if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+    tgUser = tg.initDataUnsafe.user;
+  }
+}
+
+let rightsDB = JSON.parse(localStorage.getItem('rightsDB') || '{}');
+let usersDB = JSON.parse(localStorage.getItem('usersDB') || '["Гость"]');
+
+let defaultName = tgUser ? tgUser.first_name : "Гость";
+let userProfile = JSON.parse(localStorage.getItem('userProfile') || `{"name":"${defaultName}","coins":0,"games":0,"avatarColor":"#555"}`);
+
+const OWNER_NICKNAME = "ВАНЯ_NMW 🍭";
+
+function switchTab(tabId) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + tabId).classList.add('active');
+  if(tabId === 'profile') renderProfile();
+}
+
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    const splash = document.getElementById('splash-screen');
+    splash.style.opacity = '0';
+    setTimeout(() => splash.style.display = 'none', 500);
+  }, 3000);
+});
+
+function renderProfile() {
+  const myRights = rightsDB[userProfile.name] || { isOwner: false, isDev: false, isVip: false };
+  if (myRights.isDev && userProfile.coins < 20000) userProfile.coins = 20000;
+
+  document.getElementById('profileName').innerHTML = `${userProfile.name} <span id="profileBadges"></span>`;
+  document.getElementById('profileAvatar').innerText = userProfile.name[0].toUpperCase();
+  document.getElementById('profileAvatar').style.background = userProfile.avatarColor;
+  document.getElementById('profileCoins').innerText = userProfile.coins;
+  document.getElementById('profileGames').innerText = userProfile.games;
+  
+  let badgesHTML = '';
+  if (myRights.isOwner) badgesHTML += '<span class="badge badge-owner">Владелец</span> ';
+  if (myRights.isDev) badgesHTML += '<span class="badge badge-dev">Разработчик</span> ';
+  if (myRights.isVip) badgesHTML += '<span class="badge badge-vip">VIP</span> ';
+  
+  let statusText = 'Начинающий';
+  if (userProfile.coins >= 50000) statusText = 'Бог форума';
+  else if (userProfile.coins >= 20000) statusText = 'Легенда';
+  else if (userProfile.coins >= 10000) statusText = 'Мировой класс';
+  else if (userProfile.coins >= 5000) statusText = 'Профессионал';
+  else if (userProfile.coins >= 1000) statusText = 'Любитель';
+  else if (userProfile.coins >= 500) statusText = 'Новичок';
+  
+  if (statusText !== 'Начинающий') badgesHTML += `<span class="badge badge-rank">${statusText}</span>`;
+  document.getElementById('profileBadges').innerHTML = badgesHTML;
+  document.getElementById('profileStatus').innerText = `Статус: ${statusText}`;
+
+  document.getElementById('adminPanel').style.display = myRights.isOwner ? 'block' : 'none';
+  localStorage.setItem('userProfile', JSON.stringify(userProfile));
+}
+
+function editProfile() {
+  let newName = prompt("Введи свое имя:", userProfile.name);
+  if (newName && newName.trim()) {
+    newName = newName.trim();
+    
+    if (usersDB.includes(newName) && newName !== userProfile.name) {
+      alert("Этот ник уже занят! Придумай другой.");
+      return;
+    }
+
+    if (!usersDB.includes(newName)) usersDB.push(newName);
+    localStorage.setItem('usersDB', JSON.stringify(usersDB));
+
+    userProfile.name = newName;
+    
+    if (userProfile.name === OWNER_NICKNAME) {
+      rightsDB[OWNER_NICKNAME] = { isOwner: true, isDev: true, isVip: true };
+      localStorage.setItem('rightsDB', JSON.stringify(rightsDB));
+    }
+
+    const colors = ['#e91e63', '#9c27b0', '#2196f3', '#00bcd4', '#4caf50', '#ff9800'];
+    userProfile.avatarColor = colors[Math.floor(Math.random() * colors.length)];
+    
+    renderProfile();
+    loadNews();
+  }
+}
+
+function giveDev() {
+  const target = document.getElementById('adminTargetName').value.trim();
+  if (!target) return alert("Введи ник!");
+  rightsDB[target] = rightsDB[target] || { isOwner: false, isDev: false, isVip: false };
+  rightsDB[target].isDev = true;
+  localStorage.setItem('rightsDB', JSON.stringify(rightsDB));
+  alert(`Пользователь ${target} теперь Разработчик (+20000 очков)`);
+  renderProfile();
+}
+
+function giveVip() {
+  const target = document.getElementById('adminTargetName').value.trim();
+  if (!target) return alert("Введи ник!");
+  rightsDB[target] = rightsDB[target] || { isOwner: false, isDev: false, isVip: false };
+  rightsDB[target].isVip = true;
+  localStorage.setItem('rightsDB', JSON.stringify(rightsDB));
+  alert(`Пользователь ${target} теперь VIP`);
+  renderProfile();
+}
+
+function takeAllRights() {
+  const target = document.getElementById('adminTargetName').value.trim();
+  if (!target) return alert("Введи ник!");
+  if (target === OWNER_NICKNAME) return alert("Нельзя забрать права у себя!");
+  delete rightsDB[target];
+  localStorage.setItem('rightsDB', JSON.stringify(rightsDB));
+  alert(`У пользователя ${target} забраны все права`);
+  renderProfile();
+}
+
+async function loadNews() {
+  try {
+    const response = await fetch('news.json');
+    const news = await response.json();
+    const list = document.getElementById('newsList');
+    if (news.length === 0) { list.innerHTML = '<div style="text-align:center; padding: 40px; color: gray;">Пока нет новостей</div>'; return; }
+    
+    list.innerHTML = news.map(n => {
+      const savedReacts = JSON.parse(localStorage.getItem('reacts_' + n.id) || '{}');
+      const savedComments = JSON.parse(localStorage.getItem('comments_' + n.id) || '[]');
+      const userHistory = JSON.parse(localStorage.getItem('user_reacts_' + n.id) || '[]');
+      const myRights = rightsDB[userProfile.name] || { isDev: false, isVip: false };
+
+      const likes = savedReacts.like || 0;
+      const fires = savedReacts.fire || 0;
+      const sads = savedReacts.sad || 0;
+      const clowns = savedReacts.clown || 0;
+
+      return `
+      <div class="news-card" id="post-${n.id}">
+        <div class="news-text">${n.text}</div>
+        <div class="news-meta"><span class="source">${n.source}</span><span>·</span><span>${n.time}</span></div>
+        <div class="reactions">
+          <div class="react-btn ${userHistory.includes('like') ? 'active' : ''}" onclick="addReaction(${n.id}, 'like')">👍 <span id="react-like-${n.id}">${likes}</span></div>
+          <div class="react-btn ${userHistory.includes('fire') ? 'active' : ''}" onclick="addReaction(${n.id}, 'fire')">🔥 <span id="react-fire-${n.id}">${fires}</span></div>
+          <div class="react-btn ${userHistory.includes('sad') ? 'active' : ''}" onclick="addReaction(${n.id}, 'sad')">😢 <span id="react-sad-${n.id}">${sads}</span></div>
+          <div class="react-btn ${userHistory.includes('clown') ? 'active' : ''}" onclick="addReaction(${n.id}, 'clown')">🤡 <span id="react-clown-${n.id}">${clowns}</span></div>
+        </div>
+        <div class="toggle-comments" onclick="toggleComments(${n.id})">💬 Комментарии (<span id="comment-count-${n.id}">${savedComments.length}</span>)</div>
+        <div class="comments-section" id="comments-${n.id}">
+          <div id="comments-list-${n.id}">
+            ${savedComments.map(c => {
+              const initial = c.name ? c.name[0].toUpperCase() : '?';
+              return `<div class="comment-item" style="display: flex; gap: 8px; align-items: flex-start;">
+                <div style="width: 24px; height: 24px; border-radius: 50%; background: ${c.color || '#555'}; color: white; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: bold; flex-shrink: 0;">${initial}</div>
+                <div><div style="font-size: 11px; color: var(--accent); font-weight: bold; margin-bottom: 2px;">${c.name || 'Гость'}</div><div style="font-size: 13px;">${c.text}</div></div>
+              </div>`;
+            }).join('')}
+          </div>
+          <div class="comment-input-wrap">
+            <input type="text" class="comment-input" id="comment-input-${n.id}" placeholder="Написать...">
+            <button class="comment-submit" onclick="addComment(${n.id})">➤</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  } catch (error) {
+    document.getElementById('newsList').innerHTML = '<div style="color:red; padding:20px;">Ошибка загрузки</div>';
+  }
+}
+
+function addReaction(postId, type) {
+  let reacts = JSON.parse(localStorage.getItem('reacts_' + postId) || '{}');
+  let userHistory = JSON.parse(localStorage.getItem('user_reacts_' + postId) || '[]');
+  const myRights = rightsDB[userProfile.name] || { isDev: false, isVip: false };
+
+  if (!myRights.isVip && !myRights.isDev && userHistory.length > 0) {
+    alert("Вы уже поставили реакцию на этот пост! (VIP и Разработчики могут больше)");
+    return;
+  }
+
+  if (!myRights.isVip && !myRights.isDev) {
+    userHistory.push(type);
+    localStorage.setItem('user_reacts_' + postId, JSON.stringify(userHistory));
+  }
+
+  reacts[type] = (reacts[type] || 0) + 1;
+  localStorage.setItem('reacts_' + postId, JSON.stringify(reacts));
+  document.getElementById(`react-${type}-${postId}`).innerText = reacts[type];
+  
+  const btn = event.currentTarget;
+  if(btn) btn.classList.add('active');
+}
+
+function toggleComments(postId) {
+  document.getElementById('comments-' + postId).classList.toggle('open');
+}
+
+function addComment(postId) {
+  const input = document.getElementById('comment-input-' + postId);
+  const text = input.value.trim();
+  if (!text) return;
+
+  let comments = JSON.parse(localStorage.getItem('comments_' + postId) || '[]');
+  comments.push({ name: userProfile.name, color: userProfile.avatarColor, text: text });
+  localStorage.setItem('comments_' + postId, JSON.stringify(comments));
+
+  const list = document.getElementById('comments-list-' + postId);
+  const initial = userProfile.name[0].toUpperCase();
+  list.innerHTML += `
+    <div class="comment-item" style="display: flex; gap: 8px; align-items: flex-start;">
+      <div style="width: 24px; height: 24px; border-radius: 50%; background: ${userProfile.avatarColor}; color: white; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: bold; flex-shrink: 0;">${initial}</div>
+      <div>
+        <div style="font-size: 11px; color: var(--accent); font-weight: bold; margin-bottom: 2px;">${userProfile.name}</div>
+        <div style="font-size: 13px;">${text}</div>
+      </div>
+    </div>`;
+
+  document.getElementById('comment-count-' + postId).innerText = comments.length;
+  input.value = '';
+}
+
+let playersDB = [];
+let currentGameScore = 0;
+let currentPlayer = null;
+let currentQuestionIndex = 1;
+const TOTAL_QUESTIONS = 10;
+
+async function loadPlayers() {
+  try {
+    const response = await fetch('players.json');
+    playersDB = await response.json();
+  } catch (e) { console.log("Ошибка загрузки игроков", e); }
+}
+
+function startGuessPlayer() {
+  if (playersDB.length === 0) { alert("База игроков еще грузится..."); return; }
+  document.getElementById('gamesMenu').style.display = 'none';
+  document.getElementById('guessGame').style.display = 'flex';
+  currentGameScore = 0;
+  currentQuestionIndex = 1;
+  document.getElementById('gameScore').innerText = currentGameScore;
+  nextPlayerQuestion();
+}
+
+function nextPlayerQuestion() {
+  if (currentQuestionIndex > TOTAL_QUESTIONS) { showGameOver(); return; }
+
+  let numClubs, numOptions, diffText;
+  if (currentQuestionIndex <= 3) { numClubs = 3; numOptions = 4; diffText = "Легко"; }
+  else if (currentQuestionIndex <= 7) { numClubs = 2; numOptions = 4; diffText = "Средне"; }
+  else { numClubs = 2; numOptions = 6; diffText = "Сложно"; }
+
+  document.getElementById('difficultyText').innerText = `Сложность: ${diffText}`;
+  document.getElementById('questionCounter').innerText = `Вопрос ${currentQuestionIndex}/${TOTAL_QUESTIONS}`;
+  document.getElementById('progressFill').style.width = `${((currentQuestionIndex - 1) / TOTAL_QUESTIONS) * 100}%`;
+
+  currentPlayer = playersDB[Math.floor(Math.random() * playersDB.length)];
+  
+  let clubsToShow = currentPlayer.clubs;
+  if (clubsToShow.length > numClubs) clubsToShow = clubsToShow.slice(0, numClubs);
+  
+  document.getElementById('careerList').innerHTML = clubsToShow.map(c => `<div class="career-club">${c}</div>`).join('');
+
+  let options = [currentPlayer.name];
+  while(options.length < numOptions) {
+    let randomPlayer = playersDB[Math.floor(Math.random() * playersDB.length)].name;
+    if (!options.includes(randomPlayer)) options.push(randomPlayer);
+  }
+  options.sort(() => Math.random() - 0.5);
+
+  document.getElementById('optionsGrid').innerHTML = options.map(opt => `<button class="option-btn" onclick="checkGuess(this, '${opt}')">${opt}</button>`).join('');
+}
+
+function checkGuess(btn, answer) {
+  const btns = document.querySelectorAll('.option-btn');
+  btns.forEach(b => b.disabled = true);
+
+  if (answer === currentPlayer.name) {
+    btn.classList.add('correct');
+    let points = currentQuestionIndex <= 3 ? 10 : (currentQuestionIndex <= 7 ? 15 : 25);
+    currentGameScore += points;
+    document.getElementById('gameScore').innerText = currentGameScore;
+    setTimeout(() => { currentQuestionIndex++; nextPlayerQuestion(); }, 1000);
+  } else {
+    btn.classList.add('wrong');
+    btns.forEach(b => { if(b.innerText === currentPlayer.name) b.classList.add('correct'); });
+    setTimeout(() => { alert(`Игра окончена! Твой счёт: ${currentGameScore}`); finishGame(); }, 1500);
+  }
+}
+
+function showGameOver() {
+  document.getElementById('progressFill').style.width = '100%';
+  document.getElementById('difficultyText').innerText = 'Игра завершена!';
+  document.getElementById('questionCounter').innerText = '10/10';
+  document.getElementById('careerList').innerHTML = `<div style="font-size: 24px; font-weight: bold; color: var(--accent); text-align: center; width: 100%; margin: 20px 0;">🎉 Ты прошел игру!<br>Твой счёт: ${currentGameScore}</div>`;
+  document.getElementById('optionsGrid').innerHTML = `<button class="option-btn" style="grid-column: span 2;" onclick="finishGame()">Забрать очки</button>`;
+}
+
+function finishGame() {
+  userProfile.coins += currentGameScore;
+  userProfile.games += 1;
+  renderProfile();
+  localStorage.setItem('userProfile', JSON.stringify(userProfile));
+  closeGame();
+}
+
+function closeGame() {
+  document.getElementById('guessGame').style.display = 'none';
+  document.getElementById('gamesMenu').style.display = 'block';
+}
+
+renderProfile();
+loadNews();
+loadPlayers();
+</script>
+</body>
+</html>
